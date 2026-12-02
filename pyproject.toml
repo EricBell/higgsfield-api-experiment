@@ -1,0 +1,10 @@
+[project]
+name = "higgsfield-api-experiement"
+version = "0.1.0"
+description = "First API project, an experiment. No specific direction."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "higgsfield-client>=0.2.0",
+    "python-dotenv>=1.2.4",
+]
