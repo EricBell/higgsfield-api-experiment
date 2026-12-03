@@ -5,10 +5,16 @@
   main.py image "<prompt>" [options]       generate images, download to output/
   main.py video "<prompt>" [options]       generate a video, print its URL
   main.py --resume <request_id>            fetch a job from a fresh process
+  main.py cost image|video "<prompt>"      estimate cost, submit nothing
+  main.py usage [--days N] [--model ID]    spend by day and model
 
 The API has no model-list endpoint, so models.json is a curated registry built
 from the per-model pages on docs.higgsfield.ai. Arguments are validated against
 it locally, before anything is submitted (and before any credits are spent).
+
+image/video print a cost estimate before submitting (--no-estimate to skip,
+--max-cost USD to refuse expensive runs). Submitted jobs are logged to
+output/ledger.jsonl because the API reports no per-request cost.
 
 Credentials: HF_KEY="key-id:key-secret" in .env.local (never printed).
 Exit codes: 0 ok, 1 error / job not completed / bad arguments, 2 missing HF_KEY.
@@ -18,17 +24,23 @@ import argparse
 import json
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import higgsfield_client as hf
 from dotenv import load_dotenv
+from higgsfield_client.auth import get_credential_key
 
 load_dotenv(".env.local")
 
 REGISTRY_PATH = Path(__file__).with_name("models.json")
 OUTPUT_DIR = Path("output")
+LEDGER_PATH = OUTPUT_DIR / "ledger.jsonl"
+API_BASE = "https://api.higgsfield.ai"
 DEFAULT_IMAGE_MODEL = "higgsfield-ai/soul/v2/standard"
 DEFAULT_VIDEO_MODEL = "bytedance/seedance-2.5/text-to-video"
 # Today's video defaults (kept from the original script).
@@ -37,6 +49,10 @@ VIDEO_DEFAULTS = {"duration": 5, "resolution": "720p", "aspect_ratio": "16:9"}
 
 class CliError(Exception):
     """A user-facing error: printed to stderr, exit code 1."""
+
+
+class ApiError(CliError):
+    """An HTTP/network failure on a direct (non-SDK) API call."""
 
 
 # --------------------------------------------------------------------------
@@ -154,6 +170,88 @@ def attach_images(model: dict, arguments: dict, images: list[str], dry_run: bool
 
 
 # --------------------------------------------------------------------------
+# Direct API calls: cost estimates, usage, ledger
+# (the SDK has no methods for these)
+# --------------------------------------------------------------------------
+
+def api_call(method: str, path: str, body: dict | None = None) -> dict:
+    """Authenticated JSON call. Raises CredentialsMissedError without a key."""
+    headers = {"Authorization": f"Key {get_credential_key()}", "Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(API_BASE + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")[:300]
+        raise ApiError(f"HTTP {exc.code} from {method} {path}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise ApiError(f"{method} {path} failed: {exc}") from exc
+
+
+def estimate(model_id: str, arguments: dict) -> dict:
+    """POST /estimate/<model-id>: free, same body as the generation request."""
+    result = api_call("POST", f"/estimate/{model_id}", arguments)
+    if "usd" in result:
+        try:
+            float(result["usd"])
+        except (TypeError, ValueError):
+            raise ApiError(f"Estimate response had an unusable 'usd' value: {result}")
+    elif not result.get("pricing_description"):
+        raise ApiError(f"Estimate response had neither 'usd' nor a pricing description: {result}")
+    return result
+
+
+def format_estimate(est: dict) -> str:
+    # Some models (e.g. video) return per-unit rates as text instead of a total.
+    if "usd" not in est:
+        return f"no total available. Pricing: {est['pricing_description']}"
+    text = f"${float(est['usd']):.4f}"
+    if est.get("credits") is not None:
+        text += f" ({est['credits']} credits)"
+    if est.get("discount"):
+        text += f", discount: {est['discount']}"
+    return text
+
+
+def check_cost(model: dict, arguments: dict, no_estimate: bool, max_cost: float | None):
+    """Print the estimate and enforce --max-cost. Returns estimated USD or None."""
+    if no_estimate:
+        return None
+    try:
+        est = estimate(model["id"], arguments)
+    except ApiError as exc:
+        if max_cost is not None:
+            raise CliError(f"Cannot verify --max-cost because the estimate failed: {exc}")
+        print(f"Warning: no cost estimate available ({exc})", file=sys.stderr)
+        return None
+    print(f"Estimated cost: {format_estimate(est)}")
+    if "usd" not in est:
+        if max_cost is not None:
+            raise CliError("Cannot verify --max-cost: this model reports rates, not a total. "
+                           "Compute the cost from the rates above or drop --max-cost.")
+        return None
+    usd = float(est["usd"])
+    if max_cost is not None and usd > max_cost:
+        raise CliError(f"Estimate ${usd:.4f} exceeds --max-cost ${max_cost:.4f}; nothing was submitted.")
+    return usd
+
+
+def ledger(event: str, **fields) -> None:
+    """Append one JSON line to output/ledger.jsonl (best effort, never fatal)."""
+    entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": event, **fields}
+    try:
+        LEDGER_PATH.parent.mkdir(exist_ok=True)
+        with open(LEDGER_PATH, "a") as fh:
+            fh.write(json.dumps(entry) + "\n")
+    except OSError as exc:
+        print(f"Warning: could not write {LEDGER_PATH}: {exc}", file=sys.stderr)
+
+
+# --------------------------------------------------------------------------
 # Running jobs
 # --------------------------------------------------------------------------
 
@@ -200,16 +298,22 @@ def finish(result: dict, request_id: str, save_images: bool) -> int:
     return 0
 
 
-def run_job(model_id: str, arguments: dict, save_images: bool) -> int:
+def run_job(model_id: str, arguments: dict, save_images: bool, estimate_usd: float | None = None) -> int:
     controller = hf.submit(model_id, arguments=arguments)
-    print(f"Submitted. request_id={controller.request_id}")
+    request_id = controller.request_id
+    print(f"Submitted. request_id={request_id}")
+    ledger("submitted", request_id=request_id, model=model_id, estimate_usd=estimate_usd)
     last = None
     for status in controller.poll_request_status():
         name = type(status).__name__
         if name != last:
             print(f"Status: {name}")
             last = name
-    return finish(controller.get(), controller.request_id, save_images)
+    result = controller.get()
+    # Only completed requests are charged; failed/nsfw/canceled are not.
+    ledger("finished", request_id=request_id, model=model_id,
+           status=result.get("status"), estimate_usd=estimate_usd)
+    return finish(result, request_id, save_images)
 
 
 def resume(request_id: str) -> int:
@@ -252,7 +356,8 @@ def cmd_models(args) -> int:
     return 0
 
 
-def cmd_image(args) -> int:
+def prepare_image(args, offline: bool) -> tuple[dict, dict]:
+    """Build and validate image arguments. offline=True never uploads local files."""
     model = find_model(args.model, "image")
     count_key = image_count_param(model)
     if args.num_images is not None and not count_key:
@@ -267,12 +372,12 @@ def cmd_image(args) -> int:
         named[count_key] = args.num_images
     arguments = assemble_arguments(model, args.prompt, named, args.arg)
     if args.image:
-        attach_images(model, arguments, args.image, args.dry_run)
+        attach_images(model, arguments, args.image, offline)
     validate(model, arguments)  # after images are attached: some models require them
-    return submit_or_preview(model, arguments, args.dry_run, save_images=True)
+    return model, arguments
 
 
-def cmd_video(args) -> int:
+def prepare_video(args, offline: bool) -> tuple[dict, dict]:
     model = find_model(args.model, "video")
     named = {
         "duration": args.duration if args.duration is not None else VIDEO_DEFAULTS["duration"],
@@ -281,15 +386,72 @@ def cmd_video(args) -> int:
     }
     arguments = assemble_arguments(model, args.prompt, named, args.arg)
     validate(model, arguments)
-    return submit_or_preview(model, arguments, args.dry_run, save_images=False)
+    return model, arguments
 
 
-def submit_or_preview(model: dict, arguments: dict, dry_run: bool, save_images: bool) -> int:
-    if dry_run:
+def cmd_image(args) -> int:
+    model, arguments = prepare_image(args, offline=args.dry_run)
+    return submit_or_preview(model, arguments, args, save_images=True)
+
+
+def cmd_video(args) -> int:
+    model, arguments = prepare_video(args, offline=args.dry_run)
+    return submit_or_preview(model, arguments, args, save_images=False)
+
+
+def submit_or_preview(model: dict, arguments: dict, args, save_images: bool) -> int:
+    if args.dry_run:  # fully offline: no estimate, no credentials
         print(f"[dry run] POST /{model['id']}")
         print(json.dumps(arguments, indent=2))
         return 0
-    return run_job(model["id"], arguments, save_images)
+    estimate_usd = check_cost(model, arguments, args.no_estimate, args.max_cost)
+    return run_job(model["id"], arguments, save_images, estimate_usd)
+
+
+def cmd_cost(args) -> int:
+    prepare = prepare_image if args.cost_kind == "image" else prepare_video
+    # offline=True: local --image files are not uploaded just to get an estimate.
+    model, arguments = prepare(args, offline=True)
+    est = estimate(model["id"], arguments)
+    print(f"{model['id']}: {format_estimate(est)}")
+    print("Estimate only; nothing was submitted. Actual charges can differ slightly.")
+    return 0
+
+
+def cmd_usage(args) -> int:
+    if not 1 <= args.days <= 31:
+        raise CliError("--days must be between 1 and 31.")
+    end = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    start = end - timedelta(days=args.days)
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    buckets, page = [], 1
+    while page <= 50:
+        query = [("start", start.strftime(fmt)), ("end", end.strftime(fmt)),
+                 ("timeframe", "day"), ("page", page), ("limit", 100)]
+        query += [("model", m) for m in args.model]
+        resp = api_call("GET", "/models/usage?" + urllib.parse.urlencode(query))
+        got = resp.get("time_series") or []
+        buckets += got
+        if not got or len(buckets) >= resp.get("total", 0):
+            break
+        page += 1
+
+    rows, total = [], Decimal(0)
+    for bucket in sorted(buckets, key=lambda b: b["bucket"]):
+        for r in bucket.get("results", []):
+            cost = Decimal(r["cost"])
+            total += cost
+            rows.append((bucket["bucket"][:10], r["model"], r["quantity"], r["unit_price"], cost))
+    if not rows:
+        print(f"No completed generations in the last {args.days} day(s).")
+        return 0
+    print(f"{'DAY':10} {'MODEL':40} {'QTY':>4} {'UNIT USD':>9} {'COST USD':>9}")
+    for day, model_id, qty, unit, cost in rows:
+        print(f"{day:10} {model_id:40} {qty:>4} {unit:>9} {cost:>9.4f}")
+    print(f"{'TOTAL':10} {'':40} {'':>4} {'':>9} {total:>9.4f}")
+    print("\nUsage analytics is not a billing record: it can lag and may omit requests."
+          "\nIt covers everything made with this API key, not just this tool.")
+    return 0
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -303,24 +465,48 @@ def make_parser() -> argparse.ArgumentParser:
     show = msub.add_parser("show", help="show a model's parameters")
     show.add_argument("model_id")
 
-    def generation(name, default_model, help_):
-        p = sub.add_parser(name, help=help_)
+    def add_common(p, default_model):
         p.add_argument("prompt")
         p.add_argument("--model", default=default_model)
         p.add_argument("--aspect-ratio")
         p.add_argument("--resolution")
         p.add_argument("--arg", action="append", default=[], metavar="KEY=VALUE",
                        help="extra model-specific parameter (repeatable)")
-        p.add_argument("--dry-run", action="store_true",
-                       help="print the validated request without submitting")
-        return p
 
-    img = generation("image", DEFAULT_IMAGE_MODEL, "generate images")
-    img.add_argument("--num-images", type=int)
-    img.add_argument("--image", action="append", default=[], metavar="PATH_OR_URL",
-                     help="reference image, repeatable (supported models only)")
-    vid = generation("video", DEFAULT_VIDEO_MODEL, "generate a video")
-    vid.add_argument("--duration", type=int)
+    def add_image_options(p):
+        p.add_argument("--num-images", type=int)
+        p.add_argument("--image", action="append", default=[], metavar="PATH_OR_URL",
+                       help="reference image, repeatable (supported models only)")
+
+    def add_video_options(p):
+        p.add_argument("--duration", type=int)
+
+    def add_submit_options(p):
+        p.add_argument("--dry-run", action="store_true",
+                       help="print the validated request without submitting (fully offline)")
+        guard = p.add_mutually_exclusive_group()
+        guard.add_argument("--no-estimate", action="store_true", help="skip the cost estimate")
+        guard.add_argument("--max-cost", type=float, metavar="USD",
+                           help="abort before submitting if the estimate exceeds this")
+
+    kinds = (("image", DEFAULT_IMAGE_MODEL, add_image_options),
+             ("video", DEFAULT_VIDEO_MODEL, add_video_options))
+    for name, default_model, add_options in kinds:
+        p = sub.add_parser(name, help=f"generate {'images' if name == 'image' else 'a video'}")
+        add_common(p, default_model)
+        add_options(p)
+        add_submit_options(p)
+
+    cost = sub.add_parser("cost", help="estimate a generation's cost without submitting")
+    csub = cost.add_subparsers(dest="cost_kind", required=True)
+    for name, default_model, add_options in kinds:
+        p = csub.add_parser(name)
+        add_common(p, default_model)
+        add_options(p)
+
+    usage = sub.add_parser("usage", help="spend by day and model (not a billing record)")
+    usage.add_argument("--days", type=int, default=7, help="1-31, including today (default 7)")
+    usage.add_argument("--model", action="append", default=[], help="filter by model id (repeatable)")
     return ap
 
 
@@ -336,6 +522,10 @@ def main() -> int:
             return cmd_image(args)
         if args.cmd == "video":
             return cmd_video(args)
+        if args.cmd == "cost":
+            return cmd_cost(args)
+        if args.cmd == "usage":
+            return cmd_usage(args)
         ap.print_help()
         return 0
     except hf.CredentialsMissedError:
