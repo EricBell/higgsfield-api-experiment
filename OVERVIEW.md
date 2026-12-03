@@ -68,7 +68,9 @@ Exit codes: 0 success, 1 error / job not completed / invalid arguments, 2 missin
 ## Notes & Gotchas
 
 - Real runs spend credits. `--dry-run` prints the validated request without submitting or needing credentials.
-- The registry covers 6 image models and 1 video model (Seedance 2.5 text-to-video). Other models in the docs catalog (84 in total) are not in it yet.
+- The registry covers 16 of the 17 image entries in the docs catalog plus 1 video model (Seedance 2.5 text-to-video). Soul ID is excluded (character training, `POST /v1/custom-references`, not a queued generation). The other 66 video models are not in it yet.
+- `--image` is repeatable for models whose reference parameter is an array (e.g. Qwen Image 3 Edit requires it). Images are attached before validation.
+- Marketing Studio and Ads Studio were dry-run only; their live result shape is unverified. Live-tested: SOUL V2 and Qwen Image 3 text-to-image.
 - SOUL (`higgsfield-ai/soul/standard`) and SOUL V2 (`.../soul/v2/standard`) are separate models. `openapi.json` still shows an older SOUL schema (`num_images`, 2K/4K); the docs pages (720p/1080p, `batch_size`) are what the registry follows.
 - The Higgsfield MCP model IDs (e.g. `gpt_image_2_6`) are a different namespace from the API paths.
 - The `video` command was dry-run tested only; a live video generation has not been run.

@@ -114,8 +114,8 @@ def validate(model: dict, arguments: dict) -> None:
         raise CliError(f"Invalid arguments for {model['id']}:\n  - " + "\n  - ".join(errors))
 
 
-def build_arguments(model: dict, prompt: str, named: dict, extra: list[str]) -> dict:
-    """Merge prompt, named flags and --arg key=value pairs, then validate."""
+def assemble_arguments(model: dict, prompt: str, named: dict, extra: list[str]) -> dict:
+    """Merge prompt, named flags and --arg key=value pairs (not yet validated)."""
     arguments = {"prompt": prompt}
     arguments.update({k: v for k, v in named.items() if v is not None})
     for item in extra:
@@ -124,7 +124,6 @@ def build_arguments(model: dict, prompt: str, named: dict, extra: list[str]) -> 
         key, raw = item.split("=", 1)
         p = param(model, key)
         arguments[key] = coerce(p, raw) if p else raw  # unknown keys fail validation
-    validate(model, arguments)
     return arguments
 
 
@@ -132,20 +131,26 @@ def image_count_param(model: dict) -> str | None:
     return next((n for n in ("batch_size", "num_images") if param(model, n)), None)
 
 
-def attach_image(model: dict, arguments: dict, image: str, dry_run: bool) -> None:
+def attach_images(model: dict, arguments: dict, images: list[str], dry_run: bool) -> None:
+    """Resolve --image values to URLs (uploading local files) and set the model's image parameter."""
     key = model.get("image_param")
     if not key:
         raise CliError(f"{model['id']} has no reference-image input in the registry.")
-    if urllib.parse.urlparse(image).scheme in ("http", "https"):
-        url = image
-    elif Path(image).is_file():
-        # A dry run must not upload anything or need credentials.
-        url = "<uploaded-file-url>" if dry_run else hf.upload_file(Path(image))
-        if not dry_run:
-            print(f"Uploaded {image}")
-    else:
-        raise CliError(f"--image {image!r} is neither an http(s) URL nor an existing file.")
-    arguments[key] = [url] if param(model, key)["type"].startswith("array") else url
+    is_array = param(model, key)["type"].startswith("array")
+    if len(images) > 1 and not is_array:
+        raise CliError(f"{model['id']} accepts a single reference image; got {len(images)}.")
+    urls = []
+    for image in images:
+        if urllib.parse.urlparse(image).scheme in ("http", "https"):
+            urls.append(image)
+        elif Path(image).is_file():
+            # A dry run must not upload anything or need credentials.
+            urls.append("<uploaded-file-url>" if dry_run else hf.upload_file(Path(image)))
+            if not dry_run:
+                print(f"Uploaded {image}")
+        else:
+            raise CliError(f"--image {image!r} is neither an http(s) URL nor an existing file.")
+    arguments[key] = urls if is_array else urls[0]
 
 
 # --------------------------------------------------------------------------
@@ -260,9 +265,10 @@ def cmd_image(args) -> int:
     }
     if count_key:
         named[count_key] = args.num_images
-    arguments = build_arguments(model, args.prompt, named, args.arg)
+    arguments = assemble_arguments(model, args.prompt, named, args.arg)
     if args.image:
-        attach_image(model, arguments, args.image, args.dry_run)
+        attach_images(model, arguments, args.image, args.dry_run)
+    validate(model, arguments)  # after images are attached: some models require them
     return submit_or_preview(model, arguments, args.dry_run, save_images=True)
 
 
@@ -273,7 +279,8 @@ def cmd_video(args) -> int:
         "resolution": args.resolution or VIDEO_DEFAULTS["resolution"],
         "aspect_ratio": args.aspect_ratio or VIDEO_DEFAULTS["aspect_ratio"],
     }
-    arguments = build_arguments(model, args.prompt, named, args.arg)
+    arguments = assemble_arguments(model, args.prompt, named, args.arg)
+    validate(model, arguments)
     return submit_or_preview(model, arguments, args.dry_run, save_images=False)
 
 
@@ -310,7 +317,8 @@ def make_parser() -> argparse.ArgumentParser:
 
     img = generation("image", DEFAULT_IMAGE_MODEL, "generate images")
     img.add_argument("--num-images", type=int)
-    img.add_argument("--image", metavar="PATH_OR_URL", help="reference image (supported models only)")
+    img.add_argument("--image", action="append", default=[], metavar="PATH_OR_URL",
+                     help="reference image, repeatable (supported models only)")
     vid = generation("video", DEFAULT_VIDEO_MODEL, "generate a video")
     vid.add_argument("--duration", type=int)
     return ap
