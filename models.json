@@ -1,0 +1,567 @@
+{
+  "_note": "Hand-reviewed registry built from docs.higgsfield.ai per-model pages (2026-12-03). The API has no model-list endpoint.",
+  "models": [
+    {
+      "image_param": "image_reference_url",
+      "id": "higgsfield-ai/soul/standard",
+      "name": "SOUL",
+      "type": "image",
+      "workflow": "text-to-image",
+      "docs_url": "https://docs.higgsfield.ai/docs/models/soul-standard/generate.md",
+      "verified": true,
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "Text instructions for the generation or edit."
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "string",
+          "required": false,
+          "default": "4:3",
+          "allowed": [
+            "9:16",
+            "16:9",
+            "4:3",
+            "3:4",
+            "1:1",
+            "2:3",
+            "3:2"
+          ],
+          "description": "Output width-to-height ratio."
+        },
+        {
+          "name": "enhance_prompt",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Enable prompt enhancement for this workflow."
+        },
+        {
+          "name": "style_id",
+          "type": "string",
+          "required": false,
+          "default": "464ea177-8d40-4940-8d9d-b438bab269c7",
+          "description": "Identifier of a style supported by this model."
+        },
+        {
+          "name": "style_strength",
+          "type": "number",
+          "required": false,
+          "default": "1.0",
+          "min": "0",
+          "max": "1",
+          "description": "Strength of the selected style."
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "required": false,
+          "default": "720p",
+          "allowed": [
+            "720p",
+            "1080p"
+          ],
+          "description": "Output resolution tier."
+        },
+        {
+          "name": "seed",
+          "type": "integer | null",
+          "required": false,
+          "min": "1",
+          "max": "1000000",
+          "description": "Seed used to control generation randomness."
+        },
+        {
+          "name": "custom_reference_id",
+          "type": "string | null",
+          "required": false,
+          "description": "Identifier of a completed character reference owned by your account."
+        },
+        {
+          "name": "custom_reference_strength",
+          "type": "number",
+          "required": false,
+          "default": "1.0",
+          "min": "0",
+          "max": "1",
+          "description": "Strength of the character reference. A value of 0 uses the selected style's default character strength."
+        },
+        {
+          "name": "image_reference_url",
+          "type": "string | null",
+          "required": false,
+          "description": "Omit this field to use the server default; `null` is accepted only when included in the field type."
+        },
+        {
+          "name": "batch_size",
+          "type": "integer",
+          "required": false,
+          "default": "1",
+          "allowed": [
+            "1",
+            "4"
+          ],
+          "description": "Number of output images."
+        }
+      ]
+    },
+    {
+      "image_param": null,
+      "id": "higgsfield-ai/soul/v2/standard",
+      "name": "SOUL V2",
+      "type": "image",
+      "workflow": "text-to-image",
+      "docs_url": "https://docs.higgsfield.ai/docs/models/soul-2/generate.md",
+      "verified": true,
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "Text instructions for the generation or edit."
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "string",
+          "required": false,
+          "default": "1:1",
+          "allowed": [
+            "9:16",
+            "16:9",
+            "4:3",
+            "3:4",
+            "1:1",
+            "2:3",
+            "3:2"
+          ],
+          "description": "Output width-to-height ratio."
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "required": false,
+          "default": "720p",
+          "allowed": [
+            "720p",
+            "1080p"
+          ],
+          "description": "Output resolution tier."
+        },
+        {
+          "name": "enhance_prompt",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Enable prompt enhancement for this workflow."
+        },
+        {
+          "name": "custom_reference_id",
+          "type": "string | null",
+          "required": false,
+          "description": "Identifier of a completed character reference owned by your account."
+        },
+        {
+          "name": "custom_reference_strength",
+          "type": "number",
+          "required": false,
+          "default": "1.0",
+          "min": "0",
+          "max": "1",
+          "description": "Strength of the character reference. With custom_reference_id, use a value greater than 0; the current runtime cannot process 0 even though the schema accepts it."
+        },
+        {
+          "name": "style_id",
+          "type": "string",
+          "required": false,
+          "default": "3db34ab5-3439-4317-9e03-08dc30852e69",
+          "description": "Identifier of a style supported by this model."
+        },
+        {
+          "name": "style_strength",
+          "type": "number",
+          "required": false,
+          "default": "1.0",
+          "min": "0",
+          "max": "1",
+          "description": "Accepted by the request schema, but currently has no effect on generation."
+        },
+        {
+          "name": "seed",
+          "type": "integer",
+          "required": false,
+          "min": "1",
+          "max": "1000000",
+          "description": "Seed used to control generation randomness."
+        },
+        {
+          "name": "batch_size",
+          "type": "integer",
+          "required": false,
+          "default": "1",
+          "allowed": [
+            "1",
+            "4"
+          ],
+          "description": "Number of output images."
+        }
+      ]
+    },
+    {
+      "image_param": null,
+      "id": "z-image/turbo",
+      "name": "Z-Image Turbo",
+      "type": "image",
+      "workflow": "text-to-image",
+      "docs_url": "https://docs.higgsfield.ai/docs/models/z-image-turbo/generate.md",
+      "verified": true,
+      "params": [
+        {
+          "name": "seed",
+          "type": "integer",
+          "required": false,
+          "min": "0",
+          "max": "2147483647",
+          "description": "Optional random seed for similar, reproducible results."
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "Positive prompt describing the desired content, style, and composition."
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "required": false,
+          "default": "1k",
+          "allowed": [
+            "1k",
+            "2k"
+          ],
+          "description": "Output resolution tier. Both tiers produce PNG images."
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "string",
+          "required": false,
+          "default": "1:1",
+          "allowed": [
+            "1:1",
+            "2:3",
+            "3:2",
+            "3:4",
+            "4:3",
+            "7:9",
+            "9:7",
+            "9:16",
+            "16:9",
+            "21:9"
+          ],
+          "description": "Output aspect ratio. Exact provider-recommended dimensions are selected automatically."
+        },
+        {
+          "name": "prompt_extend",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Rewrite and reason over the prompt before generation; this uses the enhanced price tier."
+        }
+      ]
+    },
+    {
+      "image_param": "image_url",
+      "id": "ideogram/v4.0",
+      "name": "Ideogram 4.0",
+      "type": "image",
+      "workflow": "text-to-image",
+      "docs_url": "https://docs.higgsfield.ai/docs/models/ideogram-4/generate.md",
+      "verified": true,
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "Write your prompt here"
+        },
+        {
+          "name": "image_url",
+          "type": "string",
+          "required": false,
+          "description": "Public URL of the input image."
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "string",
+          "required": false,
+          "default": "1:1",
+          "allowed": [
+            "1:1",
+            "1:2",
+            "2:1",
+            "2:3",
+            "3:2",
+            "4:5",
+            "5:4",
+            "9:16",
+            "16:9",
+            "5:8",
+            "8:5",
+            "3:4",
+            "4:3",
+            "9:22",
+            "22:9",
+            "9:23",
+            "23:9",
+            "3:8",
+            "8:3",
+            "5:12",
+            "12:5",
+            "1:3",
+            "3:1"
+          ],
+          "description": "Output width-to-height ratio."
+        },
+        {
+          "name": "image_weight",
+          "type": "integer",
+          "required": false,
+          "min": "1",
+          "max": "100",
+          "description": "How strongly the output should preserve the input image."
+        },
+        {
+          "name": "rendering_speed",
+          "type": "string",
+          "required": false,
+          "default": "DEFAULT",
+          "allowed": [
+            "TURBO",
+            "DEFAULT",
+            "QUALITY"
+          ]
+        }
+      ]
+    },
+    {
+      "image_param": null,
+      "id": "recraft/v4.1/text-to-image",
+      "name": "Recraft V4.1",
+      "type": "image",
+      "workflow": "text-to-image",
+      "docs_url": "https://docs.higgsfield.ai/docs/models/recraft-v4-1/text-to-image.md",
+      "verified": true,
+      "params": [
+        {
+          "name": "colors",
+          "type": "array",
+          "required": false,
+          "description": "Preferred RGB palette for the generated image."
+        },
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "Write your prompt here"
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "required": false,
+          "default": "1k",
+          "allowed": [
+            "1k"
+          ],
+          "description": "Output resolution tier."
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "string",
+          "required": false,
+          "default": "1:1",
+          "allowed": [
+            "1:1",
+            "2:1",
+            "1:2",
+            "3:2",
+            "2:3",
+            "4:3",
+            "3:4",
+            "5:4",
+            "4:5",
+            "6:10",
+            "14:10",
+            "10:14",
+            "16:9",
+            "9:16"
+          ],
+          "description": "Output width-to-height ratio."
+        },
+        {
+          "name": "output_format",
+          "type": "string",
+          "required": false,
+          "default": "jpg",
+          "allowed": [
+            "jpg",
+            "png",
+            "webp"
+          ],
+          "description": "Output file format."
+        },
+        {
+          "name": "background_color",
+          "type": "object",
+          "required": false,
+          "description": "Preferred RGB background color."
+        }
+      ]
+    },
+    {
+      "image_param": "image_urls",
+      "id": "xai/grok-imagine-image-2.0",
+      "name": "Grok Image 2.0",
+      "type": "image",
+      "workflow": "text-to-image / edit",
+      "docs_url": "https://docs.higgsfield.ai/docs/models/grok-image-2/generate-and-edit.md",
+      "verified": true,
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "Write your prompt here"
+        },
+        {
+          "name": "quality",
+          "type": "string",
+          "required": false,
+          "default": "medium",
+          "allowed": [
+            "low",
+            "medium"
+          ]
+        },
+        {
+          "name": "image_urls",
+          "type": "array",
+          "required": false,
+          "description": "Ordered public image reference URLs."
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "required": false,
+          "default": "1k",
+          "allowed": [
+            "1k",
+            "2k"
+          ],
+          "description": "Output resolution tier."
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "string",
+          "required": false,
+          "default": "auto",
+          "allowed": [
+            "auto",
+            "1:1",
+            "1:2",
+            "2:1",
+            "3:2",
+            "2:3",
+            "4:3",
+            "3:4",
+            "16:9",
+            "9:16"
+          ],
+          "description": "Output width-to-height ratio."
+        }
+      ]
+    },
+    {
+      "image_param": null,
+      "id": "bytedance/seedance-2.5/text-to-video",
+      "name": "Seedance 2.5",
+      "type": "video",
+      "workflow": "text-to-video",
+      "docs_url": "https://docs.higgsfield.ai/docs/models/seedance-2-5/text-to-video.md",
+      "verified": true,
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "required": true,
+          "description": "Write your prompt here"
+        },
+        {
+          "name": "duration",
+          "type": "integer",
+          "required": false,
+          "default": "5",
+          "min": "4",
+          "max": "30",
+          "description": "Requested output duration in seconds."
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "required": false,
+          "default": "720p",
+          "allowed": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "description": "Output resolution tier."
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "string",
+          "required": false,
+          "default": "16:9",
+          "allowed": [
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16",
+            "21:9"
+          ],
+          "description": "Output width-to-height ratio."
+        },
+        {
+          "name": "bitrate_mode",
+          "type": "string",
+          "required": false,
+          "default": "high",
+          "allowed": [
+            "standard",
+            "high"
+          ]
+        },
+        {
+          "name": "output_format",
+          "type": "string",
+          "required": false,
+          "default": "mp4",
+          "allowed": [
+            "mp4",
+            "mov"
+          ],
+          "description": "Output file format."
+        },
+        {
+          "name": "generate_audio",
+          "type": "boolean",
+          "required": false,
+          "default": "true",
+          "description": "Generate audio with the video."
+        }
+      ]
+    }
+  ]
+}
