@@ -1,0 +1,10 @@
+{"time": "2026-12-14T20:47:16+00:00", "event": "submitted", "request_id": "01a2764f-2a4c-7e1d-97ff-7017f693a8ef", "model": "higgsfield-ai/soul/v2/standard", "estimate_usd": 0.004}
+{"time": "2026-12-14T20:47:35+00:00", "event": "finished", "request_id": "01a2764f-2a4c-7e1d-97ff-7017f693a8ef", "model": "higgsfield-ai/soul/v2/standard", "status": "completed", "estimate_usd": 0.004}
+{"time": "2026-12-14T20:48:56+00:00", "event": "submitted", "request_id": "01a27650-b2c2-737a-abba-5cb8ec14be70", "model": "higgsfield-ai/soul/v2/standard", "estimate_usd": 0.004}
+{"time": "2026-12-14T20:49:16+00:00", "event": "finished", "request_id": "01a27650-b2c2-737a-abba-5cb8ec14be70", "model": "higgsfield-ai/soul/v2/standard", "status": "completed", "estimate_usd": 0.004}
+{"time": "2026-12-14T20:53:55+00:00", "event": "submitted", "request_id": "01a27655-43a1-733c-a65d-8e242c6f1f7d", "model": "xai/grok-imagine-image-2.0", "estimate_usd": 0.07}
+{"time": "2026-12-14T20:54:28+00:00", "event": "finished", "request_id": "01a27655-43a1-733c-a65d-8e242c6f1f7d", "model": "xai/grok-imagine-image-2.0", "status": "completed", "estimate_usd": 0.07}
+{"time": "2026-12-14T21:02:40+00:00", "event": "submitted", "request_id": "01a2765d-457c-7022-9a5e-e443f4d852f3", "model": "xai/grok-imagine-image-2.0", "estimate_usd": 0.07}
+{"time": "2026-12-14T21:03:12+00:00", "event": "finished", "request_id": "01a2765d-457c-7022-9a5e-e443f4d852f3", "model": "xai/grok-imagine-image-2.0", "status": "completed", "estimate_usd": 0.07}
+{"time": "2026-12-14T21:04:42+00:00", "event": "submitted", "request_id": "01a2765f-2234-7ee8-91f8-06b6812d7f32", "model": "xai/grok-imagine-image-2.0", "estimate_usd": 0.07}
+{"time": "2026-12-14T21:05:18+00:00", "event": "finished", "request_id": "01a2765f-2234-7ee8-91f8-06b6812d7f32", "model": "xai/grok-imagine-image-2.0", "status": "completed", "estimate_usd": 0.07}
