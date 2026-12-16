@@ -6,5 +6,6 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "higgsfield-client>=0.2.0",
+    "mcp>=1.2,<2",
     "python-dotenv>=1.2.4",
 ]
